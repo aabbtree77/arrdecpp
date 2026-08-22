@@ -1,17 +1,22 @@
-Remove only code that is provably unrelated to ARRDE.
+Analyze the repository for the ARRDE cleanup.
 
-Do not redesign ARRDE.
-Do not change ARRDE algorithmic behavior.
-Do not rename ARRDE APIs yet.
-Do not change random number generation.
-Do not change population initialization.
-Do not change mutation, crossover, selection, restart, or refinement logic.
+Do not modify any files.
 
-Remove unused optimizer implementations, declarations, headers, and dependencies.
+Trace the complete dependency graph required to compile and run ARRDE.
 
-After the cleanup:
-1. build the project
-2. run the existing ARRDE test
-3. report exactly which files were deleted and why.
+Identify:
+- files required by ARRDE
+- classes required by ARRDE
+- functions required by ARRDE
+- utilities required by ARRDE
+- CEC dependencies
+- dependencies inherited from MinimizerBase and Differential_Evolution
+- code belonging exclusively to other optimizers
+- Eigen dependencies
+- suspicious or ambiguous code
 
-If something is ambiguous, leave it alone and report it instead of guessing.
+Produce a proposed deletion list.
+
+For every proposed deletion, explain why it is safe.
+
+Do not delete anything and do not commit anything.
