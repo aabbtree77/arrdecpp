@@ -150,6 +150,14 @@ After every significant edit, summarize
 
 ---
 
+## Git and Change Control
+
+- The user controls all Git operations.
+- Do not commit or push changes.
+- Do not run git reset, git revert, git checkout, git switch, or other commands that modify Git history or discard changes.
+- Do not discard uncommitted changes.
+- The user will inspect changes with git diff and git status and decide when to commit.
+
 # Known technical notes
 
 - build.sh recreates the build directory.
