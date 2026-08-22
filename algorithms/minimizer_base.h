@@ -176,38 +176,9 @@ namespace minion
         Options(std::map<std::string, ConfigValue> inputSettings) : settings(inputSettings) {};
 
         /**
-         * @brief Prints the configuration settings.
-         */
-        void print() const
-        {
-            std::cout << "Configuration:\n";
-            for (const auto &[key, value] : settings)
-            {
-                std::cout << "\t" << key << " : ";
-                std::visit([](const auto &v)
-                           { std::cout << v; }, value);
-                std::cout << "\n";
-            }
-        }
-        /**
          * @brief Destructor for the Options class.
          */
         ~Options() {};
-
-        /**
-         * @brief Set a value for a given key in the settings.
-         *
-         * This method allows adding or updating a key-value pair in the settings.
-         *
-         * @tparam T The type of the value being set.
-         * @param key The key to associate with the value.
-         * @param value The value to store, of type `T`.
-         */
-        template <typename T>
-        void set(const std::string &key, const T &value)
-        {
-            settings[key] = value;
-        }
 
         /**
          * @brief Retrieve a value for a given key from the settings.
@@ -335,35 +306,6 @@ namespace minion
                     if (x.size() != bounds.size())
                         throw std::invalid_argument("Initial guesses must have the same dimension as the length of the bounds.");
                 };
-            }
-            if (seed != -1)
-                set_global_seed(seed);
-            optionMap = options;
-            maxiters = getMaxIterations(Options(optionMap));
-        };
-
-        /**
-         * @brief Constructor for MinimizerBase for unconstrained optimization.
-         * @param func The objective function to minimize.
-         * @param x0 The initial guess for the solution.
-         * @param data Additional data to pass to the objective function.
-         * @param callback Callback invoked with intermediate results. Return true to stop optimization; return false to continue.
-         * @param maxevals The maximum number of function evaluations.
-         * @param seed global seed
-         * @param options Option object, which specify further configurational settings for the algorithm.
-         */
-        MinimizerBase(
-            MinionFunction func,
-            const std::vector<std::vector<double>> &x0 = {},
-            void *data = nullptr,
-            std::function<bool(MinionResult *)> callback = nullptr,
-            size_t maxevals = 100000,
-            int seed = -1,
-            std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()) : func(func), x0(x0), data(data), callback(callback), maxevals(maxevals), seed(seed)
-        {
-            if (x0.empty())
-            {
-                throw std::invalid_argument("x0 must not be empty");
             }
             if (seed != -1)
                 set_global_seed(seed);
@@ -584,13 +526,6 @@ namespace minion
             best_so_far.nfev = result.nfev;
             best_so_far.nit = result.nit;
             return true;
-        }
-
-        std::vector<double> findBestPoint(const std::vector<std::vector<double>> &Xvec)
-        {
-            auto fvec = func(Xvec, data);
-            auto bestInd = findArgMin(fvec);
-            return Xvec[bestInd];
         }
 
     public:

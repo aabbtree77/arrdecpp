@@ -62,9 +62,6 @@ public:
 };
 
 
-std::string getLibraryDirectory();
-std::string getResourcePath(); 
-std::string getLibraryPath();
 void resetThreadLocalCECState();
 }
 
