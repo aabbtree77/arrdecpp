@@ -7,8 +7,8 @@ This is an AI experiment in progress.
 
 - [ ] ollama + qwen3:8b + opencode clean the mess into a few succinct C++ files with a minimal CMakeLists.txt.
 
-opencode with `/init` already produced quite a decent Agents.md. 
+opencode with `/init` already produced quite a decent AGENTS.md. 
 
-It took about a minute on an old machine (i7 gen4 16GB RAM, GTX760, Ubuntu 22.04).
+It took about a minute on an old machine (i7 gen4 16GB RAM GTX760 Ubuntu 22.04).
 
 TBC...
