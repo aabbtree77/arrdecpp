@@ -9,7 +9,6 @@ add_compile_definitions(CEC_DATA_ROOT="${CMAKE_SOURCE_DIR}/cec_input_data")
 add_executable(test_arrde_f24
     test_arrde_f24.cpp
     algorithms/arrde.cpp
-    algorithms/de.cpp
     utils/utility.cpp
     cec/cec.cpp
     cec/cec2017.cpp

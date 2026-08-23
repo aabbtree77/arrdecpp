@@ -130,3 +130,85 @@ Two configurations compared against baselines captured **before** the edits:
   parameters") left untouched — cosmetic only.
 
 No further changes made after verification. Nothing committed or pushed.
+
+---
+
+# Post-Cleanup Inventory — Remaining Files, Classes, and Responsibilities
+
+State of the repository after the unreachable-DE-code removal pass. No code
+was modified for this section.
+
+## 1. Remaining files
+
+| File | Lines | Role |
+|---|---|---|
+| `algorithms/minimizer_base.h` | 445 | Header-only foundation: result types, options, optimizer base class |
+| `algorithms/default_options.h` | 34 | ARRDE-only option presets |
+| `algorithms/de.h` + `de.cpp` | 127 + 153 | Generic differential-evolution engine (base of ARRDE) |
+| `algorithms/arrde.h` + `arrde.cpp` | 155 + 587 | The ARRDE algorithm itself (restart/refine DE) |
+| `utils/utility.h` + `utility.cpp` | 272 + 192 | RNG, sampling, and small vector/math helpers |
+| `cec/cec.h` + `cec.cpp` | 68 + 109 | CEC benchmark base class + thread-local benchmark state |
+| `cec/cec2017.h` + `cec2017.cpp` | 95 + 1609 | CEC-2017 benchmark functions (unmodified competition code) |
+| `test_arrde_f24.cpp` | 111 | Executable entry point: runs ARRDE on a chosen CEC-2017 function |
+| `CMakeLists.txt`, `build.sh`, `run.sh`, `get_cec2017.sh` | — | Build/run/data-download scripts |
+
+Documentation/meta files: `AGENTS.md`, `analysis.md`, `prompt.md`,
+`NEXT_SESSION.md`, `prompt_history_2.md` (untracked).
+
+## 2. Remaining classes and types (namespace `minion`)
+
+| Class / type | Defined in | Responsibility |
+|---|---|---|
+| `MinionFunction` (typedef) | `utility.h` | Batch objective signature: `(const vector<vector<double>>&, void*) -> vector<double>` |
+| `ConfigValue` (variant alias) | `minimizer_base.h` | Option value type: `bool / int / double / string` |
+| `TerminationStatus` (enum) + `terminationStatusToString` | `minimizer_base.h` | Why an optimization stopped; stream/print support |
+| `MinionResult` (struct) | `minimizer_base.h` | Optimization outcome: `x`, `fun`, `nit`, `nfev`, status, message |
+| `Options` | `minimizer_base.h` | Typed key-value configuration access (`get<T>`, `getSilent`) |
+| `MinimizerBase` | `minimizer_base.h` | Common optimizer plumbing: argument validation, seeding, `maxevals`/`maxiters` accounting, best-so-far tracking, callback stop handling, virtual `optimize()`/`initialize()` |
+| `Differential_Evolution : MinimizerBase` | `de.h/.cpp` | Reusable DE engine: population init (LHS or random), one fixed mutation strategy (`current_to_pbest_A_1bin`) with archive, binomial crossover, bound enforcement, generational loop with greedy selection, archive maintenance, hook points (`init`, `adaptParameters`, `doDE_operation`, `postEvaluation`, `onBestUpdated`) |
+| `ARRDE : Differential_Evolution` | `arrde.h/.cpp` | The product: adaptive restart/refine logic on top of the DE engine — population-size schedule and trimming, archive-size control, restart vs. refine cycles, record pools (population/archive/first-run), parameter memory (`M_CR`/`M_F` Lehmer-mean update, resampling), local-bounds estimation and constraint sampling |
+| `DefaultSettings` | `default_options.h` | Returns the single ARRDE default preset; rejects other names |
+| `CECBase` | `cec.h/.cpp` | Benchmark wrapper base: stores function number/dimension, dispatches to the C test-function entry point, batch-evaluation `operator()` |
+| `CEC2017Functions : CECBase` | `cec2017.h/.cpp` | Concrete CEC-2017 suite (30 functions incl. hybrid/composition); the raw benchmark kernels live in namespace `CEC2017` |
+| Free utilities | `utility.h/.cpp` | Thread-local RNG (`global_seed`, `get_rng`, `set_global_seed`), `rand_gen/rand_int/rand_norm/rand_cauchy`, `random_choice` (both overloads), `argsort`, `findMin/findArgMin/findArgMax`, `clamp`, `latin_hypercube_sampling`, `random_sampling`, `calcMean/calcStdDev` (via `getMeanStd`), `enforce_bounds` (6 strategies) |
+
+## 3. Major responsibilities / architecture
+
+```
+test_arrde_f24.cpp          entry point, CLI args, progress callback
+        │
+        ▼
+minion::ARRDE               restart/refine strategy layer
+  inherits ▲
+minion::Differential_Evolution   generation loop: mutate → crossover →
+  inherits ▲                     evaluate → select; archive; hooks
+minion::MinimizerBase       config, budget, best-so-far, callbacks
+        │
+        ▼
+minion:: (utils)            RNG + sampling + vector math + bounds handling
+
+CEC2017Functions ──► CEC2017 C kernels   objective evaluations only
+```
+
+Separation of concerns:
+
+1. **Optimization core** (`algorithms/`): all optimizer state and logic.
+   After cleanup there is exactly one concrete algorithm (ARRDE), one
+   strategy variant in `mutate()`, and one crossover operator.
+2. **Benchmark harness** (`cec/`): isolated from the optimizer; communicates
+   only through the `MinionFunction` batch interface and a `void*` data
+   pointer. Keeps its own `thread_local` global state.
+3. **Driver** (`test_arrde_f24.cpp`): wires everything together, reports
+   progress via callback, writes `arrde_real_F<func>.txt`.
+
+## 4. Observations relevant to future passes (no action taken)
+
+- No Eigen references remain anywhere in sources or build files;
+  AGENTS.md's "Eigen is currently required" note is outdated.
+- `utils/utility.h/.cpp` still contains helpers with no remaining callers
+  (e.g. some `random_choice`/sampling/statistics overloads) — candidate
+  material for a later dead-code pass, not touched here per instructions.
+- `Differential_Evolution::optimize()` is the only driver of the generation
+  loop; ARRDE customizes behavior exclusively through the five virtual hooks.
+- Public API surface is now minimal: `ARRDE` constructor + `optimize()`,
+  `MinionResult`, `Options`/`ConfigValue`, `DefaultSettings::getDefaultSettings`.

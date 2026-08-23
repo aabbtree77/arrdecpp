@@ -5,7 +5,8 @@
 #include <cmath>
 #include <iostream>
 
-#include "de.h"
+#include "minimizer_base.h"
+#include "default_options.h"
 #include "utility.h"
 
 namespace minion {
@@ -14,8 +15,24 @@ namespace minion {
  * @class ARRDE
  * @brief Class implementing the Adaptive Restart-Refine Differential Evolution algorithm.
  */
-class ARRDE : public Differential_Evolution {
+class ARRDE : public MinimizerBase {
     public:
+        // Differential evolution engine state (relocated from Differential_Evolution).
+        std::vector<std::vector<double>> population;
+        std::vector<double> fitness;
+        std::vector<double> best;
+        double best_fitness;
+        std::vector<std::vector<double>> archive;
+        std::vector<double> archive_fitness;
+        size_t populationSize;
+        size_t Nevals=0;
+
+        //these objects must be updated in init and adapt parameters.
+        std::vector<double> F, CR;
+        std::vector<size_t> p;
+        std::string mutation_strategy;
+        bool useLatin = false;
+
         std::vector<double> M_CR, M_F;
         size_t memorySize=50;
         std::vector<std::vector<double>> population_records, archive_records;
@@ -26,7 +43,48 @@ class ARRDE : public Differential_Evolution {
         static constexpr size_t archiveRecordMaxSize = 1000;
         size_t first_run_archive_max_size = 0;
 
-    private : 
+    private :
+        // Differential evolution internals (relocated from Differential_Evolution).
+        std::vector<double> trial_fitness;
+        std::vector<double> fitness_before;
+        std::vector<size_t> sorted_indices;
+
+        /**
+         * @brief Mutates a given individual.
+         * @param idx Index of the individual to mutate.
+         * @return A mutated individual.
+         */
+        std::vector<double> mutate(size_t idx);
+
+        /**
+         * @brief Performs binomial crossover.
+         * @param target The target vector.
+         * @param mutant The mutant vector.
+         * @param CR The crossover rate.
+         * @return The result of the crossover.
+         */
+        std::vector<double> _crossover_bin(const std::vector<double>& target, const std::vector<double>& mutant, double CR);
+
+        /**
+         * @brief Performs crossover.
+         * @param target The target vector.
+         * @param mutant The mutant vector.
+         * @param CR The crossover rate.
+         * @return The result of the crossover.
+         */
+        std::vector<double> crossover(const std::vector<double>& target, const std::vector<double>& mutant, double CR);
+
+        /**
+         * @brief Initializes the population and other parameters.
+         */
+        void init ();
+
+        /**
+         * @brief Performs a differential evolution operation to generate trial solutions.
+         * @param trials The generated trial solutions.
+         */
+        void doDE_operation(std::vector<std::vector<double>>& trials);
+
         double archive_size_ratio;
         size_t memoryIndex=0;
         bool do_refine=false;
@@ -41,7 +99,7 @@ class ARRDE : public Differential_Evolution {
         double restartRelTol;
         double refineRelTol;
         size_t Nrestart=1; //nitially set to 1, first run is consedered a restart
-        std::vector<std::vector<std::pair<double, double>>> locals; 
+        std::vector<std::vector<std::pair<double, double>>> locals;
         double maxRestart =2;
 
         size_t newPopulationSize = 0;
@@ -112,8 +170,8 @@ class ARRDE : public Differential_Evolution {
     public :
 
          /**
-         * @brief Constructor 
-         * 
+         * @brief Constructor
+         *
          * @param func The objective function to minimize.
          * @param bounds The bounds for the variables.
          * @param x0 The initial guesses for the solution. Note that Minion assumes multiple initial guesses, thus, x0 is an std::vector<std::vector<double>> object. These guesses will be used for population initialization.
@@ -124,31 +182,41 @@ class ARRDE : public Differential_Evolution {
          * @param options Option map that specifies further configurational settings for the algorithm.
          */
         ARRDE(
-            MinionFunction func, 
-            const std::vector<std::pair<double, double>>& bounds, 
+            MinionFunction func,
+            const std::vector<std::pair<double, double>>& bounds,
             const std::vector<std::vector<double>>& x0 = {},
-            void* data = nullptr, 
+            void* data = nullptr,
             std::function<bool(MinionResult*)> callback = nullptr,
-            size_t maxevals = 100000, 
-            int seed=-1, 
+            size_t maxevals = 100000,
+            int seed=-1,
             std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()
-        ) :  
-            Differential_Evolution(func, bounds, x0, data, callback, maxevals, seed, options){};
+        ) :
+            MinimizerBase(func, bounds, x0, data, callback, maxevals, seed, options){};
 
         /**
          * @brief Adapts parameters of the algorithm.
-         * 
-         * This function overrides the adaptParameters function in the Differential_Evolution class.
          */
-        void adaptParameters() override;
+        void adaptParameters();
 
         /**
          * @brief Initialize the algorithm given the input settings.
          */
         void initialize  () override;
 
+        /**
+         * @brief Optimizes the objective function.
+         * @return The result of the optimization.
+         */
+        MinionResult optimize() override;
+
     protected:
-        void onBestUpdated(const std::vector<double>& candidate, double fitnessValue, bool improved) override;
+        /**
+         * @brief Hook that runs whenever the global best is updated.
+         * @param candidate The new global best candidate.
+         * @param fitnessValue The fitness of the candidate.
+         * @param improved True if the candidate improves the previous best.
+         */
+        void onBestUpdated(const std::vector<double>& candidate, double fitnessValue, bool improved);
 };
 
 }
