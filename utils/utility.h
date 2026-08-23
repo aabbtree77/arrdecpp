@@ -23,7 +23,6 @@
 #include <iostream>
 
 namespace minion {
-extern thread_local unsigned int global_seed;
 
 /**
  * @typedef MinionFunction
