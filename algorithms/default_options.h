@@ -4,7 +4,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
-#include "minimizer_base.h"
+#include "arrde.h"
 
 namespace minion { 
 

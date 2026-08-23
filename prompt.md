@@ -1,59 +1,74 @@
-The Differential_Evolution flattening pass is complete and has been committed.
+The previous cleanup pass is complete and committed.
 
 Current architecture:
 
-MinionBase
+MinimizerBase
     ↑
    ARRDE
 
-Differential_Evolution no longer exists.
+Repository-wide analysis has established that every remaining MinimizerBase member and method has exactly one consumer: ARRDE.
 
-Build and both F24 regression runs remain identical to baseline.
+MinionResult, Options, ConfigValue, and the remaining TerminationStatus values are still useful independently and must remain independent types.
 
-Next task: reduce MinimizerBase to only the functionality actually required by ARRDE.
+Task: flatten MinimizerBase into ARRDE.
 
-This is another conservative cleanup pass. Do not flatten MinimizerBase into ARRDE yet.
+Make ARRDE a standalone class with no inheritance from MinimizerBase.
 
-Analyze every member, method, type, and piece of state in algorithms/minimizer_base.h.
+Move the remaining required optimizer state and implementation from MinimizerBase directly into ARRDE:
 
-Determine which items are:
+constructor validation and initialization logic
+bounds / x0 / function / data storage
+maxevals
+seed handling
+callback handling
+best-so-far state
+resetBestSoFar
+updateBestSoFar
+finalizeBestSoFar
+callback stop handling
+initialization state
+any other state actually required by ARRDE
 
-directly required by ARRDE,
-required by MinionResult / Options / configuration,
-required by the current callback and evaluation flow,
-legacy Minion framework infrastructure no longer needed now that ARRDE is the only optimizer.
+Preserve these as independent types:
 
-Remove only items that can be proven unnecessary from repository-wide call/reference analysis.
+ConfigValue
+Options
+MinionResult
+TerminationStatus
 
-Pay particular attention to:
+ARRDE should no longer inherit from anything.
 
-unused virtual/framework methods
-unused constructors
-unused tolerance/convergence machinery
-unused best-so-far infrastructure
-unused callback infrastructure
-unused validation paths
-unused state
-generic optimizer lifecycle machinery that no longer has multiple implementations
-helper functions with zero remaining callers
+Important: this is a mechanical flattening, not a redesign.
 
-Do NOT:
+Preserve:
 
-flatten MinimizerBase into ARRDE
-merge files
-change the public ARRDE constructor
-change optimization behavior
-change RNG behavior
-change floating-point expressions
-change evaluation order
-modify utility.*
-modify CEC code
+ARRDE constructor signature
+ARRDE::optimize() behavior
+RNG calls and their order
+floating-point expressions
+evaluation order
+callback behavior
+budget accounting
+result values
+exception/error behavior where currently reachable
+
+Do not:
+
+merge arrde.h and arrde.cpp
 convert to header-only
-rename things for style
+rename variables for style
+redesign Options
+redesign MinionResult
+clean utility.h/utility.cpp
+modify CEC code
+change the algorithm
+introduce new abstractions
 
-Preserve MinionResult, Options, and ConfigValue unless they are demonstrably unnecessary to the current ARRDE public API.
+Remove minimizer_base.h if nothing outside ARRDE still needs it. If Options, ConfigValue, MinionResult, or TerminationStatus currently live there, move those type definitions to the most appropriate ARRDE-facing location rather than leaving a framework-named header solely to hold them.
 
-For every deletion, report the exact callers/references that prove it is unreachable or unused.
+Prefer the simplest resulting structure.
+
+Before editing, inspect all remaining references to MinimizerBase and determine exactly what must move.
 
 After editing:
 
@@ -61,13 +76,10 @@ bash build.sh
 bash run.sh
 ./build/test_arrde_f24
 Compare both outputs against the existing baselines.
+Report all moved members/functions.
+Report whether minimizer_base.h was deleted.
+Report the resulting class/type structure.
 
 Do not commit or push.
 
-Finish with:
-
-files changed
-lines removed
-every removed symbol and why it is provably unnecessary
-remaining responsibilities of MinimizerBase
-whether MinimizerBase now appears small enough to flatten into ARRDE in the following pass.
+If preserving the current behavior requires a non-mechanical redesign, STOP and report the issue rather than improvising.

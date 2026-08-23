@@ -1,4 +1,5 @@
 #include "arrde.h" 
+#include "default_options.h"
 
 #include <cstddef>
 #include <stdexcept>
@@ -715,6 +716,73 @@ MinionResult ARRDE::optimize() {
     } catch (const std::exception& e) {
         throw std::runtime_error(e.what());
     };
+}
+
+void ARRDE::resetBestSoFar()
+{
+    best_so_far = MinionResult();
+    best_so_far.fun = std::numeric_limits<double>::infinity();
+    has_best_so_far = false;
+}
+
+void ARRDE::updateBestSoFar(const MinionResult &result)
+{
+    if (!has_best_so_far ||
+        result.fun < best_so_far.fun ||
+        (result.fun == best_so_far.fun &&
+         best_so_far.status == TerminationStatus::Running &&
+         result.status != TerminationStatus::Running))
+    {
+        best_so_far = result;
+        has_best_so_far = true;
+    }
+}
+
+MinionResult ARRDE::finalizeBestSoFar(
+    TerminationStatus status,
+    const std::string &message,
+    size_t nfev,
+    size_t nit)
+{
+    if (!has_best_so_far)
+        throw std::runtime_error("Best result is not available");
+    MinionResult result = best_so_far;
+    if (result.status == TerminationStatus::Running)
+    {
+        result.status = status;
+        result.message = message;
+    }
+    if (nfev > 0)
+    {
+        result.nfev = nfev;
+    }
+    if (nit > 0)
+    {
+        result.nit = nit;
+    }
+    best_so_far = result;
+    return result;
+}
+
+bool ARRDE::shouldStopFromCallback(MinionResult &result)
+{
+    if (callback == nullptr)
+    {
+        return false;
+    }
+    if (!callback(&result))
+    {
+        return false;
+    }
+
+    result.status = TerminationStatus::CallbackStopped;
+    result.message = "Callback requested optimization stop.";
+    updateBestSoFar(result);
+    best_so_far.status = TerminationStatus::CallbackStopped;
+    best_so_far.message = result.message;
+    best_so_far.nfev = result.nfev;
+    best_so_far.nit = result.nit;
+    return true;
 }
 
 }  // namespace minion

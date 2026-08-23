@@ -3,20 +3,177 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
+#include <functional>
 #include <iostream>
+#include <limits>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <variant>
 
-#include "minimizer_base.h"
-#include "default_options.h"
 #include "utility.h"
 
-namespace minion {
+namespace minion
+{
+
+    /**
+     * @brief Alias for the variant type to hold different types of configuration values.
+     */
+    using ConfigValue = std::variant<bool, int, double, std::string>;
+
+    enum class TerminationStatus
+    {
+        Running,
+        MaxEvaluationsReached,
+        CallbackStopped,
+        RuntimeError
+    };
+
+    /**
+     * @struct MinionResult
+     * @brief A structure to store the result of an optimization process.
+     */
+    struct MinionResult
+    {
+        std::vector<double> x;
+        double fun;
+        size_t nit;
+        size_t nfev;
+        TerminationStatus status;
+        std::string message;
+
+        /**
+         * @brief Default constructor.
+         */
+        MinionResult()
+            : fun(std::numeric_limits<double>::infinity()),
+              nit(0),
+              nfev(0),
+              status(TerminationStatus::RuntimeError),
+              message("") {};
+
+        /**
+         * @brief Parameterized constructor.
+         * @param x_ The solution vector.
+         * @param fun_ The objective function value at the solution.
+         * @param nit_ The number of iterations performed.
+         * @param nfev_ The number of function evaluations performed.
+         * @param status_ Why the optimizer stopped.
+         * @param message_ A message describing the result.
+         */
+        MinionResult(
+            const std::vector<double> &x_,
+            double fun_,
+            size_t nit_,
+            size_t nfev_,
+            TerminationStatus status_,
+            const std::string &message_)
+            : x(x_), fun(fun_), nit(nit_), nfev(nfev_), status(status_), message(message_) {};
+
+        /**
+         * @brief Destructor.
+         */
+        ~MinionResult() {}
+
+        /**
+         * @brief Assignment operator.
+         * @param other The other MinionResult object to assign from.
+         * @return Reference to the assigned MinionResult object.
+         */
+        MinionResult &operator=(const MinionResult &other)
+        {
+            if (this != &other)
+            {
+                x = other.x;
+                fun = other.fun;
+                nit = other.nit;
+                nfev = other.nfev;
+                status = other.status;
+                message = other.message;
+            }
+            return *this;
+        }
+    };
+
+    /**
+     * @class Options
+     * @brief A flexible configuration class for managing key-value pairs with varying data types.
+     *
+     * The `Options` class allows storing, retrieving, and managing settings using key-value pairs.
+     * Values can be of any type, making it suitable for dynamic configuration needs.
+     */
+    class Options
+    {
+    private:
+        std::map<std::string, ConfigValue> settings;
+
+    public:
+        /**
+         * @brief Parameterized constructor to initialize settings with a predefined map.
+         * @param inputSettings A map of key-value pairs to initialize the configuration.
+         */
+        Options(std::map<std::string, ConfigValue> inputSettings) : settings(inputSettings) {};
+
+        /**
+         * @brief Destructor for the Options class.
+         */
+        ~Options() {};
+
+        /**
+         * @brief Retrieve a value for a given key from the settings.
+         *
+         * This method retrieves the value associated with the specified key.
+         * If the key does not exist or the type does not match, an exception is thrown.
+         *
+         * @tparam T The expected type of the value.
+         * @param key The key whose associated value is to be retrieved.
+         * @param defaultValue default value when there is a problem when accessing the key value.
+         * @return The value associated with the key, cast to the specified type.
+         * @throws std::runtime_error If the key is not found or the type does not match.
+         */
+        template <typename T>
+        T get(const std::string &key, T defaultValue) const
+        {
+            T ret = defaultValue;
+            auto it = settings.find(key);
+            if (it != settings.end())
+            {
+                try
+                {
+                    ret = std::get<T>(it->second);
+                }
+                catch (const std::exception &e)
+                {
+                    std::cerr << "Problem when accessing value of option key " + key << "\n";
+                    std::cerr << e.what() << "\n";
+                }
+            }
+            else
+            {
+                std::cerr << "Key not found or type mismatch: " + key << ". Default value will be returned.\n";
+            }
+            return ret;
+        }
+    };
 
 /**
  * @class ARRDE
  * @brief Class implementing the Adaptive Restart-Refine Differential Evolution algorithm.
  */
-class ARRDE : public MinimizerBase {
+class ARRDE {
     public:
+        // Optimizer problem/budget/callback state (relocated from MinimizerBase).
+        MinionFunction func;
+        std::vector<std::pair<double, double>> bounds;
+        std::vector<std::vector<double>> x0;
+        size_t maxevals;
+        MinionResult minionResult;
+        MinionResult best_so_far;
+        std::string boundStrategy;
+        int seed;
+        std::function<bool(MinionResult*)> callback;
+
         // Differential evolution engine state (relocated from Differential_Evolution).
         std::vector<std::vector<double>> population;
         std::vector<double> fitness;
@@ -44,6 +201,11 @@ class ARRDE : public MinimizerBase {
         size_t first_run_archive_max_size = 0;
 
     private :
+        // Optimizer plumbing (relocated from MinimizerBase).
+        std::map<std::string, ConfigValue> optionMap;
+        bool hasInitialized = false;
+        void *data = nullptr;
+
         // Differential evolution internals (relocated from Differential_Evolution).
         std::vector<double> trial_fitness;
         std::vector<double> fitness_before;
@@ -84,6 +246,16 @@ class ARRDE : public MinimizerBase {
          * @param trials The generated trial solutions.
          */
         void doDE_operation(std::vector<std::vector<double>>& trials);
+
+        // Best-so-far lifecycle and callback stop handling (relocated from MinimizerBase).
+        void resetBestSoFar();
+        void updateBestSoFar(const MinionResult &result);
+        MinionResult finalizeBestSoFar(
+            TerminationStatus status,
+            const std::string &message,
+            size_t nfev,
+            size_t nit = 0);
+        bool shouldStopFromCallback(MinionResult &result);
 
         double archive_size_ratio;
         size_t memoryIndex=0;
@@ -191,7 +363,24 @@ class ARRDE : public MinimizerBase {
             int seed=-1,
             std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()
         ) :
-            MinimizerBase(func, bounds, x0, data, callback, maxevals, seed, options){};
+            func(func), bounds(bounds), x0(x0), data(data), callback(callback), maxevals(maxevals), seed(seed)
+        {
+            if (!bounds.empty() && bounds[0].first >= bounds[0].second)
+            {
+                throw std::invalid_argument("Invalid bounds.");
+            }
+            if (!x0.empty())
+            {
+                for (auto &x : x0)
+                {
+                    if (x.size() != bounds.size())
+                        throw std::invalid_argument("Initial guesses must have the same dimension as the length of the bounds.");
+                };
+            }
+            if (seed != -1)
+                set_global_seed(seed);
+            optionMap = options;
+        };
 
         /**
          * @brief Adapts parameters of the algorithm.
@@ -201,13 +390,13 @@ class ARRDE : public MinimizerBase {
         /**
          * @brief Initialize the algorithm given the input settings.
          */
-        void initialize  () override;
+        void initialize  ();
 
         /**
          * @brief Optimizes the objective function.
          * @return The result of the optimization.
          */
-        MinionResult optimize() override;
+        MinionResult optimize();
 
     protected:
         /**
@@ -217,7 +406,11 @@ class ARRDE : public MinimizerBase {
          * @param improved True if the candidate improves the previous best.
          */
         void onBestUpdated(const std::vector<double>& candidate, double fitnessValue, bool improved);
+
+    private:
+        bool has_best_so_far = false;
 };
 
 }
+
 #endif
