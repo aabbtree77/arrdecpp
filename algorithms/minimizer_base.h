@@ -11,7 +11,6 @@
 #include <variant>
 #include <map>
 #include <string>
-#include <ostream>
 
 namespace minion
 {
@@ -24,47 +23,10 @@ namespace minion
     enum class TerminationStatus
     {
         Running,
-        Converged,
         MaxEvaluationsReached,
-        MaxIterationsReached,
         CallbackStopped,
-        Stagnated,
-        NumericalError,
-        InvalidInput,
         RuntimeError
     };
-
-    inline std::string terminationStatusToString(TerminationStatus status)
-    {
-        switch (status)
-        {
-        case TerminationStatus::Running:
-            return "running";
-        case TerminationStatus::Converged:
-            return "converged";
-        case TerminationStatus::MaxEvaluationsReached:
-            return "max_evaluations_reached";
-        case TerminationStatus::MaxIterationsReached:
-            return "max_iterations_reached";
-        case TerminationStatus::CallbackStopped:
-            return "callback_stopped";
-        case TerminationStatus::Stagnated:
-            return "stagnated";
-        case TerminationStatus::NumericalError:
-            return "numerical_error";
-        case TerminationStatus::InvalidInput:
-            return "invalid_input";
-        case TerminationStatus::RuntimeError:
-            return "runtime_error";
-        }
-        return "runtime_error";
-    }
-
-    inline std::ostream &operator<<(std::ostream &os, TerminationStatus status)
-    {
-        os << terminationStatusToString(status);
-        return os;
-    }
 
     /**
      * @struct MinionResult
@@ -132,25 +94,6 @@ namespace minion
         }
     };
 
-    inline std::ostream &operator<<(std::ostream &os, const MinionResult &result)
-    {
-        os << "MinionResult(x=[";
-        for (size_t i = 0; i < result.x.size(); ++i)
-        {
-            if (i > 0)
-            {
-                os << ", ";
-            }
-            os << result.x[i];
-        }
-        os << "], fun=" << result.fun
-           << ", nit=" << result.nit
-           << ", nfev=" << result.nfev
-           << ", status=" << result.status
-           << ", message=\"" << result.message << "\")";
-        return os;
-    }
-
     /**
      * @class Options
      * @brief A flexible configuration class for managing key-value pairs with varying data types.
@@ -165,11 +108,6 @@ namespace minion
 
     public:
         /**
-         * @brief Default constructor for the Options class.
-         */
-        Options() {};
-
-        /**
          * @brief Parameterized constructor to initialize settings with a predefined map.
          * @param inputSettings A map of key-value pairs to initialize the configuration.
          */
@@ -179,28 +117,6 @@ namespace minion
          * @brief Destructor for the Options class.
          */
         ~Options() {};
-
-        /**
-         * @brief Retrieve a value for a given key from the settings.
-         *
-         * This method retrieves the value associated with the specified key.
-         * If the key does not exist or the type does not match, an exception is thrown.
-         *
-         * @tparam T The expected type of the value.
-         * @param key The key whose associated value is to be retrieved.
-         * @return The value associated with the key, cast to the specified type.
-         * @throws std::runtime_error If the key is not found or the type does not match.
-         */
-        template <typename T>
-        T get(const std::string &key) const
-        {
-            auto it = settings.find(key);
-            if (it != settings.end())
-            {
-                return std::get<T>(it->second);
-            }
-            throw std::runtime_error("Key not found or type mismatch: " + key);
-        }
 
         /**
          * @brief Retrieve a value for a given key from the settings.
@@ -236,34 +152,6 @@ namespace minion
                 std::cerr << "Key not found or type mismatch: " + key << ". Default value will be returned.\n";
             }
             return ret;
-        }
-
-        /**
-         * @brief Retrieve a value for a given key from the settings without emitting warnings.
-         *
-         * This is useful for optional settings that may be absent for some algorithms.
-         *
-         * @tparam T The expected type of the value.
-         * @param key The key whose associated value is to be retrieved.
-         * @param defaultValue The value returned if the key is missing or has a mismatched type.
-         * @return The stored value or the provided default value.
-         */
-        template <typename T>
-        T getSilent(const std::string &key, T defaultValue) const
-        {
-            auto it = settings.find(key);
-            if (it == settings.end())
-            {
-                return defaultValue;
-            }
-            try
-            {
-                return std::get<T>(it->second);
-            }
-            catch (const std::exception &)
-            {
-                return defaultValue;
-            }
         }
     };
 
@@ -310,7 +198,6 @@ namespace minion
             if (seed != -1)
                 set_global_seed(seed);
             optionMap = options;
-            maxiters = getMaxIterations(Options(optionMap));
         };
 
         /**
@@ -341,21 +228,6 @@ namespace minion
         std::map<std::string, ConfigValue> optionMap;
         bool hasInitialized = false;
         void *data = nullptr;
-
-        int getMaxIterations(const Options &options, int defaultValue = -1) const
-        {
-            return options.getSilent<int>("maxiters", defaultValue);
-        }
-
-        bool hasMaxIterations() const
-        {
-            return maxiters >= 0;
-        }
-
-        bool reachedMaxIterations(size_t iterations) const
-        {
-            return hasMaxIterations() && iterations >= static_cast<size_t>(maxiters);
-        }
 
         void resetBestSoFar()
         {
@@ -434,7 +306,6 @@ namespace minion
         std::string boundStrategy;
         int seed;
         std::function<bool(MinionResult *)> callback;
-        int maxiters = -1;
 
     protected:
         bool has_best_so_far = false;

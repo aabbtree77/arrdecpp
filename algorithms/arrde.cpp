@@ -11,7 +11,6 @@ void ARRDE::initialize() {
         defaults[option.first] = option.second;
     }
     Options options(defaults);
-    maxiters = -1;
 
     boundStrategy = options.get<std::string>("bound_strategy", "reflect-random");
     const std::vector<std::string> allowedBoundStrategies = {"random", "reflect", "reflect-random", "clip", "periodic", "none"};
@@ -672,13 +671,6 @@ MinionResult ARRDE::optimize() {
         archive_fitness.clear();
         resetBestSoFar();
         init();
-        if (reachedMaxIterations(0)) {
-            return finalizeBestSoFar(
-                TerminationStatus::MaxIterationsReached,
-                "Maximum number of iterations reached.",
-                Nevals,
-                0);
-        }
         size_t iter=1;
         TerminationStatus finalStatus = TerminationStatus::MaxEvaluationsReached;
         std::string finalMessage = "Maximum number of function evaluations reached.";
@@ -714,14 +706,8 @@ MinionResult ARRDE::optimize() {
             }
             minionResult = MinionResult(best, best_fitness, iter, Nevals, TerminationStatus::Running, "");
             updateBestSoFar(minionResult);
-            const size_t completedIter = iter;
             iter++;
             if (shouldStopFromCallback(minionResult)) break;
-            if (reachedMaxIterations(completedIter)) {
-                finalStatus = TerminationStatus::MaxIterationsReached;
-                finalMessage = "Maximum number of iterations reached.";
-                break;
-            }
         } while(Nevals < maxevals);
 
         return finalizeBestSoFar(finalStatus, finalMessage, Nevals, iter - 1);
