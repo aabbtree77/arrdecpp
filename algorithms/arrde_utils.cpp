@@ -64,17 +64,17 @@ std::vector<size_t> argsort(const std::vector<double>& v, bool ascending) {
 }
 
 std::vector<std::vector<double>> latin_hypercube_sampling(const std::vector<std::pair<double, double>>& bounds, size_t population_size) {
-    int dimensions = static_cast<int>(bounds.size());
+    const size_t dimensions = bounds.size();
     std::vector<std::vector<double>> sample(population_size, std::vector<double>(dimensions));
     std::uniform_real_distribution<double> dis(0.0, 1.0);
 
-    for (int i = 0; i < dimensions; ++i) {
+    for (size_t i = 0; i < dimensions; ++i) {
         std::vector<double> quantiles(population_size);
-        for (int j = 0; j < population_size; ++j) {
+        for (size_t j = 0; j < population_size; ++j) {
             quantiles[j] = (j + dis(get_rng())) / population_size;
         }
         std::shuffle(quantiles.begin(), quantiles.end(), get_rng());
-        for (int j = 0; j < population_size; ++j) {
+        for (size_t j = 0; j < population_size; ++j) {
             double lower_bound = bounds[i].first;
             double upper_bound = bounds[i].second;
             sample[j][i] = lower_bound + quantiles[j] * (upper_bound - lower_bound);
@@ -84,7 +84,7 @@ std::vector<std::vector<double>> latin_hypercube_sampling(const std::vector<std:
 }
 
 std::vector<std::vector<double>> random_sampling(const std::vector<std::pair<double, double>>& bounds, size_t population_size) {
-    int dimensions = static_cast<int>(bounds.size());
+    const size_t dimensions = bounds.size();
     std::vector<std::vector<double>> sample;
     for (size_t i=0; i<population_size; i++) {
         std::vector<double> p;

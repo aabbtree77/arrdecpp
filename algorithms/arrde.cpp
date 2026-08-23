@@ -451,7 +451,7 @@ void ARRDE::resampleControlParameters() {
     //update p 
     p = std::vector<size_t>(population.size(), 1);
     size_t ptemp;
-    for (int i = 0; i < population.size(); ++i) {
+    for (size_t i = 0; i < population.size(); ++i) {
         double fraction = 0.11; 
         ptemp = size_t(round(population.size()* fraction));
         if (ptemp<2) ptemp=2;
@@ -637,7 +637,7 @@ void ARRDE::init (){
     if (useLatin) population = latin_hypercube_sampling(bounds, populationSize);
     else population = random_sampling(bounds, populationSize);
     if (!x0.empty()) {
-        for (int i=0; i<x0.size(); i++) {
+        for (size_t i=0; i<x0.size(); i++) {
             if ( i < population.size() ) population[i] = x0[i];
         };
     };
@@ -658,7 +658,7 @@ void ARRDE::doDE_operation(std::vector<std::vector<double>>& trials){
     } else {
         sorted_indices.clear();
     }
-    for (int i = 0; i < popsize; ++i) {
+    for (size_t i = 0; i < popsize; ++i) {
         mutant = mutate(i);
         trials[i] = crossover(population[i], mutant, CR[i]);
     }
@@ -684,7 +684,7 @@ Result ARRDE::optimize() {
 
             std::replace_if(trial_fitness.begin(), trial_fitness.end(), [](double f) { return std::isnan(f); }, 1e+100);
             fitness_before = fitness;
-            for (int i = 0; i < population.size(); ++i) {
+            for (size_t i = 0; i < population.size(); ++i) {
                 if (trial_fitness[i] <= fitness[i]) {
                     if (trial_fitness[i] < fitness[i]) {
                         archive.push_back(population[i]);

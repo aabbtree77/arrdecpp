@@ -71,7 +71,8 @@ namespace CEC2017{
                         throw std::runtime_error("\nError: there is insufficient memory available!\n");
                     for (i=0; i<nx*nx; i++)
                     {
-                        fscanf(fpt,"%lf",&M[i]);
+                        if (fscanf(fpt,"%lf",&M[i]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                 }
                 else
@@ -81,7 +82,8 @@ namespace CEC2017{
                         throw std::runtime_error("\nError: there is insufficient memory available!\n");
                     for (i=0; i<cf_num*nx*nx; i++)
                     {
-                        fscanf(fpt,"%lf",&M[i]);
+                        if (fscanf(fpt,"%lf",&M[i]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                 }
                 fclose(fpt);
@@ -102,7 +104,8 @@ namespace CEC2017{
                     throw std::runtime_error("\nError: there is insufficient memory available!\n");
                     for(i=0;i<nx;i++)
                     {
-                        fscanf(fpt,"%lf",&OShift[i]);
+                        if (fscanf(fpt,"%lf",&OShift[i]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                 }
                 else
@@ -114,13 +117,16 @@ namespace CEC2017{
                     {
                         for (j=0;j<nx;j++)
                         {
-                            fscanf(fpt,"%lf",&OShift[i*nx+j]);
+                            if (fscanf(fpt,"%lf",&OShift[i*nx+j]) != 1)
+                                throw std::runtime_error("\nError: failed to read input data file\n");;
                         }
-                        fscanf(fpt,"%*[^\n]%*c");
+                        if (fscanf(fpt,"%*[^\n]%*c") == EOF)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                     for (j=0;j<nx;j++)
                     {
-                        fscanf(fpt,"%lf",&OShift[(cf_num-1)*nx+j]);
+                        if (fscanf(fpt,"%lf",&OShift[(cf_num-1)*nx+j]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
 
                 }
@@ -143,7 +149,8 @@ namespace CEC2017{
                         throw std::runtime_error("\nError: there is insufficient memory available!\n");
                     for(i=0;i<nx;i++)
                     {
-                        fscanf(fpt,"%d",&SS[i]);
+                        if (fscanf(fpt,"%d",&SS[i]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                     fclose(fpt);
                     fpt = nullptr;
@@ -161,7 +168,8 @@ namespace CEC2017{
                         throw std::runtime_error("\nError: there is insufficient memory available!\n");
                     for(i=0;i<nx*cf_num;i++)
                     {
-                        fscanf(fpt,"%d",&SS[i]);
+                        if (fscanf(fpt,"%d",&SS[i]) != 1)
+                            throw std::runtime_error("\nError: failed to read input data file\n");;
                     }
                     fclose(fpt);
                     fpt = nullptr;
@@ -386,7 +394,6 @@ namespace CEC2017{
         double *w;
         w=(double *)malloc(sizeof(double)  *  nx);
 
-        double sum1= 0.0;
         for (i=0; i<nx; i++)
         {
         w[i] = 1.0 + (z[i] - 1.0)/4.0;
@@ -412,7 +419,6 @@ namespace CEC2017{
     void dixon_price_func (double *x, double *f, int nx, double *Os,double *Mr, int s_flag, int r_flag) /* Dixon and Price */
     {
         int i;
-        int j;
         sr_func (x, z, nx, Os, Mr,1.0, s_flag, r_flag); // shift and rotate
         f[0] = 0;
         double x1 = z[0];;
@@ -523,7 +529,7 @@ namespace CEC2017{
     void weierstrass_func (double *x, double *f, int nx, double *Os,double *Mr,int s_flag, int r_flag) /* Weierstrass's  */
     {
         int i,j,k_max;
-        double sum,sum2, a, b;
+        double sum = 0.0, sum2 = 0.0, a, b;
         a = 0.5;
         b = 3.0;
         k_max = 20;
@@ -1531,7 +1537,7 @@ namespace CEC2017{
     void oszfunc (double *x, double *xosz, int nx)
     {
         int i,sx;
-        double c1,c2,xx;
+        double c1,c2,xx = 0.0;
         for (i=0; i<nx; i++)
         {
             if (i==0||i==nx-1)

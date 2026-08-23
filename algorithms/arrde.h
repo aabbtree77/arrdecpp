@@ -614,7 +614,7 @@ class ARRDE {
             int seed=-1,
             std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()
         ) :
-            func(func), bounds(bounds), x0(x0), data(data), callback(callback), maxevals(maxevals), seed(seed)
+            func(func), bounds(bounds), x0(x0), maxevals(maxevals), seed(seed), callback(callback), data(data)
         {
             if (!bounds.empty() && bounds[0].first >= bounds[0].second)
             {
