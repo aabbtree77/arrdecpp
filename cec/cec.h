@@ -11,7 +11,7 @@
 #include <iostream>
 #include <exception>
 
-namespace minion {
+namespace arrde {
 
 #define INF 1.0e99
 #define EPS 1.0e-14
@@ -62,9 +62,6 @@ public:
 };
 
 
-std::string getLibraryDirectory();
-std::string getResourcePath(); 
-std::string getLibraryPath();
 void resetThreadLocalCECState();
 }
 

@@ -1,17 +1,16 @@
 #include "arrde.h" 
+#include "default_options.h"
 
 #include <cstddef>
 #include <stdexcept>
 
-namespace minion {
-
+namespace arrde {
 void ARRDE::initialize() {
-    auto defaults = DefaultSettings().getDefaultSettings("ARRDE");
+    auto defaults = defaultOptions();
     for (const auto& option : optionMap) {
         defaults[option.first] = option.second;
     }
     Options options(defaults);
-    maxiters = -1;
 
     boundStrategy = options.get<std::string>("bound_strategy", "reflect-random");
     const std::vector<std::string> allowedBoundStrategies = {"random", "reflect", "reflect-random", "clip", "periodic", "none"};
@@ -37,10 +36,8 @@ void ARRDE::initialize() {
         populationSize = static_cast<size_t>(defaultPopulation);
     }
     populationSize = std::max(populationSize, std::max(2*dimension, static_cast<size_t>(4)));
-    minPopSize = int(dimension*0.5);
 
     mutation_strategy = "current_to_pbest_A_1bin";
-    Fw=1.0;
     archive_size_ratio = 1.0;
     memorySize = 6;
 
@@ -51,7 +48,6 @@ void ARRDE::initialize() {
     restartRelTol = 1e-4;
     refineRelTol = 1e-6;
 
-    reduction_strategy = "custom";
     decrease = 1.0; 
     maxRestart = 1; 
     useLatin = true;
@@ -455,17 +451,12 @@ void ARRDE::resampleControlParameters() {
     //update p 
     p = std::vector<size_t>(population.size(), 1);
     size_t ptemp;
-    for (int i = 0; i < population.size(); ++i) {
+    for (size_t i = 0; i < population.size(); ++i) {
         double fraction = 0.11; 
         ptemp = size_t(round(population.size()* fraction));
         if (ptemp<2) ptemp=2;
         p[i] = ptemp;
     };
-
-    meanCR.push_back(calcMean(CR));
-    meanF.push_back(calcMean(F));
-    stdCR.push_back(calcStdDev(CR));
-    stdF.push_back(calcStdDev(F));
 }
 
 bool ARRDE::checkIsBetween(double x, double low, double high) {
@@ -592,4 +583,205 @@ void ARRDE::update_locals() {
     locals = merge_intervals(locals);
 }
 
-}  // namespace minion
+std::vector<double> ARRDE::mutate(size_t idx){
+    size_t r1, r2;
+    double Find = F[idx];
+    size_t pind = p[idx];
+    std::vector<double> mutant;
+    auto select_pbest_index = [&](size_t top_limit) {
+        if (sorted_indices.empty()) {
+            throw std::runtime_error("Sorted indices not available for p-best selection.");
+        }
+        size_t top_count = top_limit == 0 ? 1 : std::min(top_limit, sorted_indices.size());
+        std::vector<size_t> top(sorted_indices.begin(), sorted_indices.begin() + top_count);
+        return random_choice(top, 1).front();
+    };
+
+    auto pbestind = select_pbest_index(pind);
+    do {
+        r1 = rand_int(population.size());
+    } while (r1 == idx);
+    do {
+        r2 = rand_int(population.size() + archive.size());
+    } while (r2 == idx || r2 == r1);
+    mutant = population[idx];
+    for (size_t i = 0; i < population[idx].size(); ++i) {
+        if (r2 < population.size()) {
+            // r2 is from population
+            mutant[i] += Find * (population[pbestind][i] - population[idx][i]) + Find * (population[r1][i] - population[r2][i]);
+        } else {
+            // r2 is from archive
+            mutant[i] += Find * (population[pbestind][i] - population[idx][i]) + Find * (population[r1][i] - archive[r2 - population.size()][i]);
+        }
+    }
+    return mutant;
+};
+
+std::vector<double> ARRDE::_crossover_bin(const std::vector<double>& target, const std::vector<double>& mutant, double C) {
+    std::vector<double> trial = target;
+    size_t randInd = rand_int(target.size());
+    for (size_t i = 0; i < target.size(); ++i) {
+        if (rand_gen()<C || i==randInd) {
+            trial[i] = mutant[i];
+        };
+    }
+    return trial;
+};
+
+std::vector<double> ARRDE::crossover(const std::vector<double>& target, const std::vector<double>& mutant, double C) {
+    return _crossover_bin(target, mutant, C);
+}
+
+
+void ARRDE::init (){
+    if (useLatin) population = latin_hypercube_sampling(bounds, populationSize);
+    else population = random_sampling(bounds, populationSize);
+    if (!x0.empty()) {
+        for (size_t i=0; i<x0.size(); i++) {
+            if ( i < population.size() ) population[i] = x0[i];
+        };
+    };
+    fitness = func(population, data);
+    size_t best_idx = findArgMin(fitness);
+    best = population[best_idx];
+    best_fitness = fitness[best_idx];
+    Nevals += population.size();
+    result = Result(best, best_fitness, 0, Nevals, TerminationStatus::Running, "");
+    updateBestSoFar(result);
+};
+
+void ARRDE::doDE_operation(std::vector<std::vector<double>>& trials){
+    size_t popsize = population.size();
+    std::vector<double> mutant;
+    if (!fitness.empty()) {
+        sorted_indices = argsort(fitness, true);
+    } else {
+        sorted_indices.clear();
+    }
+    for (size_t i = 0; i < popsize; ++i) {
+        mutant = mutate(i);
+        trials[i] = crossover(population[i], mutant, CR[i]);
+    }
+};
+
+Result ARRDE::optimize() {
+    if (!hasInitialized) initialize();
+    try {
+        archive.clear();
+        archive_fitness.clear();
+        resetBestSoFar();
+        init();
+        size_t iter=1;
+        TerminationStatus finalStatus = TerminationStatus::MaxEvaluationsReached;
+        std::string finalMessage = "Maximum number of function evaluations reached.";
+        do {
+            adaptParameters();
+            std::vector<std::vector<double>> trials(population.size(), std::vector<double>(population[0].size()));
+            doDE_operation(trials);
+            enforce_bounds(trials, bounds, boundStrategy);
+            trial_fitness = func(trials, data);
+            Nevals += trials.size();
+
+            std::replace_if(trial_fitness.begin(), trial_fitness.end(), [](double f) { return std::isnan(f); }, 1e+100);
+            fitness_before = fitness;
+            for (size_t i = 0; i < population.size(); ++i) {
+                if (trial_fitness[i] <= fitness[i]) {
+                    if (trial_fitness[i] < fitness[i]) {
+                        archive.push_back(population[i]);
+                        archive_fitness.push_back(fitness_before[i]);
+                    }
+                    population[i] = trials[i];
+                    fitness[i] = trial_fitness[i];
+                };
+            }
+
+            size_t best_idx = findArgMin(fitness);
+            const double previous_best = best_fitness;
+            const bool improved = fitness[best_idx] < previous_best;
+            best = population[best_idx];
+            best_fitness = fitness[best_idx];
+            onBestUpdated(best, best_fitness, improved);
+            if (best_so_far.status == TerminationStatus::CallbackStopped) {
+                break;
+            }
+            result = Result(best, best_fitness, iter, Nevals, TerminationStatus::Running, "");
+            updateBestSoFar(result);
+            iter++;
+            if (shouldStopFromCallback(result)) break;
+        } while(Nevals < maxevals);
+
+        return finalizeBestSoFar(finalStatus, finalMessage, Nevals, iter - 1);
+
+    } catch (const std::exception& e) {
+        throw std::runtime_error(e.what());
+    };
+}
+
+void ARRDE::resetBestSoFar()
+{
+    best_so_far = Result();
+    best_so_far.fun = std::numeric_limits<double>::infinity();
+    has_best_so_far = false;
+}
+
+void ARRDE::updateBestSoFar(const Result &result)
+{
+    if (!has_best_so_far ||
+        result.fun < best_so_far.fun ||
+        (result.fun == best_so_far.fun &&
+         best_so_far.status == TerminationStatus::Running &&
+         result.status != TerminationStatus::Running))
+    {
+        best_so_far = result;
+        has_best_so_far = true;
+    }
+}
+
+Result ARRDE::finalizeBestSoFar(
+    TerminationStatus status,
+    const std::string &message,
+    size_t nfev,
+    size_t nit)
+{
+    if (!has_best_so_far)
+        throw std::runtime_error("Best result is not available");
+    Result result = best_so_far;
+    if (result.status == TerminationStatus::Running)
+    {
+        result.status = status;
+        result.message = message;
+    }
+    if (nfev > 0)
+    {
+        result.nfev = nfev;
+    }
+    if (nit > 0)
+    {
+        result.nit = nit;
+    }
+    best_so_far = result;
+    return result;
+}
+
+bool ARRDE::shouldStopFromCallback(Result &result)
+{
+    if (callback == nullptr)
+    {
+        return false;
+    }
+    if (!callback(&result))
+    {
+        return false;
+    }
+
+    result.status = TerminationStatus::CallbackStopped;
+    result.message = "Callback requested optimization stop.";
+    updateBestSoFar(result);
+    best_so_far.status = TerminationStatus::CallbackStopped;
+    best_so_far.message = result.message;
+    best_so_far.nfev = result.nfev;
+    best_so_far.nit = result.nit;
+    return true;
+}
+
+}  // namespace arrde

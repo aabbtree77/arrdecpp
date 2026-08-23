@@ -1,4 +1,4 @@
-#include "algorithms/arrde.h" // real Minion ARRDE
+#include "algorithms/arrde.h"
 #include "cec/cec2017.h"
 #include <iostream>
 #include <iomanip>
@@ -25,13 +25,13 @@ int main(int argc, char **argv)
     if (argc > 4)
         seed = std::stoi(argv[4]);
 
-    // CEC-2017 object (already working with your data path)
-    minion::CEC2017Functions cec(func_num, static_cast<int>(D));
+    // CEC-2017 objective
+    arrde::CEC2017Functions cec(func_num, static_cast<int>(D));
 
-    // Minion-style batch objective
+    // Batch objective
     auto batch_obj = [](const std::vector<std::vector<double>> &X, void *data)
     {
-        auto *c = static_cast<minion::CEC2017Functions *>(data);
+        auto *c = static_cast<arrde::CEC2017Functions *>(data);
         return (*c)(X);
     };
 
@@ -39,7 +39,7 @@ int main(int argc, char **argv)
 
     /*
         // Real ARRDE
-        minion::ARRDE opt(
+        arrde::ARRDE opt(
             batch_obj,
             bounds,
             {},      // x0
@@ -57,7 +57,7 @@ int main(int argc, char **argv)
     size_t next_report = report_every;
     double best_ever = std::numeric_limits<double>::infinity();
 
-    auto progress_cb = [&](minion::MinionResult *r) -> bool
+    auto progress_cb = [&](arrde::Result *r) -> bool
     {
         // keep the true global best seen so far
         if (r->fun < best_ever)
@@ -76,7 +76,7 @@ int main(int argc, char **argv)
     };
 
     // Real ARRDE – pass the callback
-    minion::ARRDE opt(
+    arrde::ARRDE opt(
         batch_obj,
         bounds,
         {},          // x0
@@ -86,7 +86,7 @@ int main(int argc, char **argv)
         seed);
 
     auto t0 = std::chrono::steady_clock::now();
-    minion::MinionResult res = opt.optimize();
+    arrde::Result res = opt.optimize();
 
     std::cout << std::setw(12) << res.nfev
               << "   best = " << std::scientific << std::setprecision(6)
