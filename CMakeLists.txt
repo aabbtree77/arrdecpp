@@ -9,7 +9,7 @@ add_compile_definitions(CEC_DATA_ROOT="${CMAKE_SOURCE_DIR}/cec_input_data")
 add_executable(test_arrde_f24
     test_arrde_f24.cpp
     algorithms/arrde.cpp
-    utils/utility.cpp
+    algorithms/arrde_utils.cpp
     cec/cec.cpp
     cec/cec2017.cpp
 )
@@ -17,7 +17,6 @@ add_executable(test_arrde_f24
 target_include_directories(test_arrde_f24 PRIVATE
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/algorithms
-    ${CMAKE_SOURCE_DIR}/utils
     ${CMAKE_SOURCE_DIR}/cec
 )
 

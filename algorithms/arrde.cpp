@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 namespace minion {
-
 void ARRDE::initialize() {
     auto defaults = DefaultSettings().getDefaultSettings("ARRDE");
     for (const auto& option : optionMap) {
