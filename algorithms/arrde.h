@@ -23,24 +23,18 @@ class ARRDE : public Differential_Evolution {
         std::vector<double> MCR_records, MF_records;
         std::vector<std::vector<double>> first_run_archive;
         std::vector<double> first_run_archive_fitness;
-        double memorySizeRatio=2.0;
-        int minPopSize= 4;
         static constexpr size_t archiveRecordMaxSize = 1000;
         size_t first_run_archive_max_size = 0;
 
     private : 
         double archive_size_ratio;
         size_t memoryIndex=0;
-        size_t Neval_stratrefine=0;
-        std::string reduction_strategy;
-        bool popreduce;
         bool do_refine=false;
         double spread;
 
         bool refine = false;
         bool restart = false;
         bool first_run = true;
-        bool population_converged = false;
         double bestOverall =  std::numeric_limits<double>::max();
         double decrease=0.9;
         double reltol;
@@ -48,7 +42,6 @@ class ARRDE : public Differential_Evolution {
         double refineRelTol;
         size_t Nrestart=1; //nitially set to 1, first run is consedered a restart
         std::vector<std::vector<std::pair<double, double>>> locals; 
-        bool update_records = false;
         double maxRestart =2;
 
         size_t newPopulationSize = 0;
@@ -140,7 +133,7 @@ class ARRDE : public Differential_Evolution {
             int seed=-1, 
             std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()
         ) :  
-            Differential_Evolution(func, bounds, x0, data, callback, maxevals, seed, options){support_tol=false;};
+            Differential_Evolution(func, bounds, x0, data, callback, maxevals, seed, options){};
 
         /**
          * @brief Adapts parameters of the algorithm.

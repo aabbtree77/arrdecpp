@@ -37,10 +37,8 @@ void ARRDE::initialize() {
         populationSize = static_cast<size_t>(defaultPopulation);
     }
     populationSize = std::max(populationSize, std::max(2*dimension, static_cast<size_t>(4)));
-    minPopSize = int(dimension*0.5);
 
     mutation_strategy = "current_to_pbest_A_1bin";
-    Fw=1.0;
     archive_size_ratio = 1.0;
     memorySize = 6;
 
@@ -51,7 +49,6 @@ void ARRDE::initialize() {
     restartRelTol = 1e-4;
     refineRelTol = 1e-6;
 
-    reduction_strategy = "custom";
     decrease = 1.0; 
     maxRestart = 1; 
     useLatin = true;
@@ -461,11 +458,6 @@ void ARRDE::resampleControlParameters() {
         if (ptemp<2) ptemp=2;
         p[i] = ptemp;
     };
-
-    meanCR.push_back(calcMean(CR));
-    meanF.push_back(calcMean(F));
-    stdCR.push_back(calcStdDev(CR));
-    stdF.push_back(calcStdDev(F));
 }
 
 bool ARRDE::checkIsBetween(double x, double low, double high) {

@@ -21,14 +21,11 @@ public :
     size_t populationSize;
     size_t Nevals=0;
 
-    std::vector<double> meanCR, meanF, stdCR, stdF;
     //these objects must be updated in init and adapt parameters.
     std::vector<double> F, CR;
     std::vector<size_t> p;
     std::string mutation_strategy;
     bool useLatin = false;
-    double pA=0.5;
-    bool support_tol = true;
     
 protected : 
     /**
@@ -48,15 +45,6 @@ protected :
     std::vector<double> _crossover_bin(const std::vector<double>& target, const std::vector<double>& mutant, double CR);
 
     /**
-     * @brief Performs exponential crossover.
-     * @param target The target vector.
-     * @param mutant The mutant vector.
-     * @param CR The crossover rate.
-     * @return The result of the crossover.
-     */
-    std::vector<double> _crossover_exp(const std::vector<double>& target, const std::vector<double>& mutant, double CR);
-
-    /**
      * @brief Performs crossover.
      * @param target The target vector.
      * @param mutant The mutant vector.
@@ -69,8 +57,6 @@ protected :
 protected : 
     std::vector<double> trial_fitness;
     std::vector<double> fitness_before;
-    size_t no_improve_counter=0;
-    double Fw=1.0;
     std::vector<size_t> sorted_indices;
     /**
      * @brief Hook that runs whenever the global best is updated.
@@ -88,7 +74,7 @@ protected :
     /**
      * @brief Adapts parameters of the algorithm.
      */
-    virtual void adaptParameters();
+    virtual void adaptParameters() {}
 
     /**
      * @brief Performs a differential evolution operation to generate trial solutions.
@@ -133,11 +119,6 @@ public :
      * @return The result of the optimization.
      */
     MinionResult optimize() override; 
-
-    /**
-     * @brief Initialize the algorithm given the input settings.
-     */
-    void initialize  () override;
 };
 
 
