@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace minion
+namespace arrde
 {
 
     thread_local double *OShift, *M, *y, *z, *x_bound;

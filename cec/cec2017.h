@@ -4,7 +4,7 @@
 #include "cec.h"
 
 
-namespace minion {
+namespace arrde {
 
 /**
  * @class CEC2017Functions

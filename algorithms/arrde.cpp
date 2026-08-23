@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <stdexcept>
 
-namespace minion {
+namespace arrde {
 void ARRDE::initialize() {
-    auto defaults = DefaultSettings().getDefaultSettings("ARRDE");
+    auto defaults = defaultOptions();
     for (const auto& option : optionMap) {
         defaults[option.first] = option.second;
     }
@@ -646,8 +646,8 @@ void ARRDE::init (){
     best = population[best_idx];
     best_fitness = fitness[best_idx];
     Nevals += population.size();
-    minionResult = MinionResult(best, best_fitness, 0, Nevals, TerminationStatus::Running, "");
-    updateBestSoFar(minionResult);
+    result = Result(best, best_fitness, 0, Nevals, TerminationStatus::Running, "");
+    updateBestSoFar(result);
 };
 
 void ARRDE::doDE_operation(std::vector<std::vector<double>>& trials){
@@ -664,7 +664,7 @@ void ARRDE::doDE_operation(std::vector<std::vector<double>>& trials){
     }
 };
 
-MinionResult ARRDE::optimize() {
+Result ARRDE::optimize() {
     if (!hasInitialized) initialize();
     try {
         archive.clear();
@@ -704,10 +704,10 @@ MinionResult ARRDE::optimize() {
             if (best_so_far.status == TerminationStatus::CallbackStopped) {
                 break;
             }
-            minionResult = MinionResult(best, best_fitness, iter, Nevals, TerminationStatus::Running, "");
-            updateBestSoFar(minionResult);
+            result = Result(best, best_fitness, iter, Nevals, TerminationStatus::Running, "");
+            updateBestSoFar(result);
             iter++;
-            if (shouldStopFromCallback(minionResult)) break;
+            if (shouldStopFromCallback(result)) break;
         } while(Nevals < maxevals);
 
         return finalizeBestSoFar(finalStatus, finalMessage, Nevals, iter - 1);
@@ -719,12 +719,12 @@ MinionResult ARRDE::optimize() {
 
 void ARRDE::resetBestSoFar()
 {
-    best_so_far = MinionResult();
+    best_so_far = Result();
     best_so_far.fun = std::numeric_limits<double>::infinity();
     has_best_so_far = false;
 }
 
-void ARRDE::updateBestSoFar(const MinionResult &result)
+void ARRDE::updateBestSoFar(const Result &result)
 {
     if (!has_best_so_far ||
         result.fun < best_so_far.fun ||
@@ -737,7 +737,7 @@ void ARRDE::updateBestSoFar(const MinionResult &result)
     }
 }
 
-MinionResult ARRDE::finalizeBestSoFar(
+Result ARRDE::finalizeBestSoFar(
     TerminationStatus status,
     const std::string &message,
     size_t nfev,
@@ -745,7 +745,7 @@ MinionResult ARRDE::finalizeBestSoFar(
 {
     if (!has_best_so_far)
         throw std::runtime_error("Best result is not available");
-    MinionResult result = best_so_far;
+    Result result = best_so_far;
     if (result.status == TerminationStatus::Running)
     {
         result.status = status;
@@ -763,7 +763,7 @@ MinionResult ARRDE::finalizeBestSoFar(
     return result;
 }
 
-bool ARRDE::shouldStopFromCallback(MinionResult &result)
+bool ARRDE::shouldStopFromCallback(Result &result)
 {
     if (callback == nullptr)
     {
@@ -784,4 +784,4 @@ bool ARRDE::shouldStopFromCallback(MinionResult &result)
     return true;
 }
 
-}  // namespace minion
+}  // namespace arrde

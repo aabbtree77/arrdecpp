@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <stdexcept>
 
-namespace minion {
+namespace arrde {
 
 thread_local unsigned int global_seed = std::random_device{}();
 static thread_local std::mt19937 rng(global_seed);

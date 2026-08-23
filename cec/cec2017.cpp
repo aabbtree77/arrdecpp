@@ -13,7 +13,7 @@
 #pragma GCC diagnostic ignored "-Wconversion"
 #endif
 
-namespace minion {
+namespace arrde {
 CEC2017Functions::CEC2017Functions(int function_number, int dimension) 
     : CECBase(function_number, dimension){
 		testfunc = &CEC2017::cec17_test_func; 

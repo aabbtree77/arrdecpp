@@ -2,33 +2,22 @@
 #define DEFAULT_OPTIONS_H
 
 #include <map>
-#include <stdexcept>
 #include <string>
+
 #include "arrde.h"
 
-namespace minion { 
+namespace arrde {
 
 /**
- * @class DefaultSettings
- * @brief Default option presets for Minion optimizers.
+ * @brief Default option values for ARRDE.
  */
-class DefaultSettings{
-    public :
-        std::map<std::string, ConfigValue>  default_settings_ARRDE  = {
-            {"population_size", 0},
-            {"bound_strategy" , std::string("reflect-random")} ,
-        };
+inline std::map<std::string, ConfigValue> defaultOptions() {
+    return {
+        {"population_size", 0},
+        {"bound_strategy", std::string("reflect-random")},
+    };
+}
 
-        std::map<std::string, ConfigValue> getDefaultSettings(std::string algo){
-            if (algo != "ARRDE") {
-                throw std::runtime_error("Unknown algorithm name: " + algo);
-            }
-            return default_settings_ARRDE;
-        }    
-};
-
-
-};
-
+}
 
 #endif

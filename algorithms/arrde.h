@@ -27,7 +27,7 @@
 #include <tuple>
 #include <variant>
 
-namespace minion
+namespace arrde
 {
 
     /**
@@ -44,10 +44,10 @@ namespace minion
     };
 
     /**
-     * @struct MinionResult
+     * @struct Result
      * @brief A structure to store the result of an optimization process.
      */
-    struct MinionResult
+    struct Result
     {
         std::vector<double> x;
         double fun;
@@ -59,7 +59,7 @@ namespace minion
         /**
          * @brief Default constructor.
          */
-        MinionResult()
+        Result()
             : fun(std::numeric_limits<double>::infinity()),
               nit(0),
               nfev(0),
@@ -75,7 +75,7 @@ namespace minion
          * @param status_ Why the optimizer stopped.
          * @param message_ A message describing the result.
          */
-        MinionResult(
+        Result(
             const std::vector<double> &x_,
             double fun_,
             size_t nit_,
@@ -87,14 +87,14 @@ namespace minion
         /**
          * @brief Destructor.
          */
-        ~MinionResult() {}
+        ~Result() {}
 
         /**
          * @brief Assignment operator.
-         * @param other The other MinionResult object to assign from.
-         * @return Reference to the assigned MinionResult object.
+         * @param other The other Result object to assign from.
+         * @return Reference to the assigned Result object.
          */
-        MinionResult &operator=(const MinionResult &other)
+        Result &operator=(const Result &other)
         {
             if (this != &other)
             {
@@ -171,10 +171,10 @@ namespace minion
     };
 
     /**
-     * @typedef MinionFunction
+     * @typedef ObjectiveFunction
      * @brief A function type that takes a vector of vectors of doubles and a void pointer and returns a vector of doubles.
      */
-    typedef std::function<std::vector<double>(const std::vector<std::vector<double>>&, void*)> MinionFunction;
+    typedef std::function<std::vector<double>(const std::vector<std::vector<double>>&, void*)> ObjectiveFunction;
 
     /**
      * @brief Set the global seed for the random number generator.
@@ -417,19 +417,17 @@ namespace minion
  * @brief Class implementing the Adaptive Restart-Refine Differential Evolution algorithm.
  */
 class ARRDE {
-    public:
-        // Optimizer problem/budget/callback state (relocated from MinimizerBase).
-        MinionFunction func;
+    private:
+        ObjectiveFunction func;
         std::vector<std::pair<double, double>> bounds;
         std::vector<std::vector<double>> x0;
         size_t maxevals;
-        MinionResult minionResult;
-        MinionResult best_so_far;
+        Result result;
+        Result best_so_far;
         std::string boundStrategy;
         int seed;
-        std::function<bool(MinionResult*)> callback;
+        std::function<bool(Result*)> callback;
 
-        // Differential evolution engine state (relocated from Differential_Evolution).
         std::vector<std::vector<double>> population;
         std::vector<double> fitness;
         std::vector<double> best;
@@ -456,12 +454,10 @@ class ARRDE {
         size_t first_run_archive_max_size = 0;
 
     private :
-        // Optimizer plumbing (relocated from MinimizerBase).
         std::map<std::string, ConfigValue> optionMap;
         bool hasInitialized = false;
         void *data = nullptr;
 
-        // Differential evolution internals (relocated from Differential_Evolution).
         std::vector<double> trial_fitness;
         std::vector<double> fitness_before;
         std::vector<size_t> sorted_indices;
@@ -502,15 +498,15 @@ class ARRDE {
          */
         void doDE_operation(std::vector<std::vector<double>>& trials);
 
-        // Best-so-far lifecycle and callback stop handling (relocated from MinimizerBase).
+        // Best-so-far lifecycle and callback stop handling.
         void resetBestSoFar();
-        void updateBestSoFar(const MinionResult &result);
-        MinionResult finalizeBestSoFar(
+        void updateBestSoFar(const Result &result);
+        Result finalizeBestSoFar(
             TerminationStatus status,
             const std::string &message,
             size_t nfev,
             size_t nit = 0);
-        bool shouldStopFromCallback(MinionResult &result);
+        bool shouldStopFromCallback(Result &result);
 
         double archive_size_ratio;
         size_t memoryIndex=0;
@@ -601,7 +597,7 @@ class ARRDE {
          *
          * @param func The objective function to minimize.
          * @param bounds The bounds for the variables.
-         * @param x0 The initial guesses for the solution. Note that Minion assumes multiple initial guesses, thus, x0 is an std::vector<std::vector<double>> object. These guesses will be used for population initialization.
+         * @param x0 Optional initial guesses. Multiple guesses are supported (hence the vector of vectors); each must have the same dimension as bounds. They are used for population initialization.
          * @param data Additional data for the objective function.
          * @param callback Callback invoked with intermediate results. Return true to stop optimization; return false to continue.
          * @param maxevals The maximum number of evaluations.
@@ -609,11 +605,11 @@ class ARRDE {
          * @param options Option map that specifies further configurational settings for the algorithm.
          */
         ARRDE(
-            MinionFunction func,
+            ObjectiveFunction func,
             const std::vector<std::pair<double, double>>& bounds,
             const std::vector<std::vector<double>>& x0 = {},
             void* data = nullptr,
-            std::function<bool(MinionResult*)> callback = nullptr,
+            std::function<bool(Result*)> callback = nullptr,
             size_t maxevals = 100000,
             int seed=-1,
             std::map<std::string, ConfigValue> options = std::map<std::string, ConfigValue>()
@@ -637,6 +633,7 @@ class ARRDE {
             optionMap = options;
         };
 
+    private:
         /**
          * @brief Adapts parameters of the algorithm.
          */
@@ -647,13 +644,14 @@ class ARRDE {
          */
         void initialize  ();
 
+    public:
         /**
          * @brief Optimizes the objective function.
          * @return The result of the optimization.
          */
-        MinionResult optimize();
+        Result optimize();
 
-    protected:
+    private:
         /**
          * @brief Hook that runs whenever the global best is updated.
          * @param candidate The new global best candidate.
@@ -662,7 +660,6 @@ class ARRDE {
          */
         void onBestUpdated(const std::vector<double>& candidate, double fitnessValue, bool improved);
 
-    private:
         bool has_best_so_far = false;
 };
 
